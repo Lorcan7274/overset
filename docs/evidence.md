@@ -1,0 +1,114 @@
+# Evidence base for overset's rules
+
+Each rule's default is traced to a source and graded here. The detail pages hold
+the per-rule reasoning and a bibliography; this page is the summary.
+
+| Page | Rules |
+|---|---|
+| [Typography and legibility](evidence/typography.md) | OVS101, 102, 105, 106, 107, 111, 112 |
+| [Density and structure](evidence/density.md) | OVS007, 008, 203, 209, 210, 211, 301 |
+| [Colour and accessibility](evidence/color-accessibility.md) | OVS009, 103, 104, 107-110, 204-208, 212 |
+| [Layout, charts and datasets](evidence/layout.md) | OVS001-006, 201, 202, and the corpus citations |
+
+## Method
+
+Every source was opened and its title, authors, year and venue checked against
+the page, and the specific finding read there. Sources that could not be opened,
+or that did not say what a secondary source claimed, were dropped. Where only an
+abstract was available the detail page says so.
+
+Grades:
+
+- **strong**: replicated experiments, meta-analyses, or a normative standard in the right domain.
+- **moderate**: a single controlled experiment, or a large systematic coding study.
+- **weak**: a rule of thumb, a small study, an unreplicated preprint, or a domain mismatch.
+- **none**: no source found that tests the rule or its threshold.
+
+Verdicts describe the *default*, not the idea behind it. A rule can rest on a
+sound principle and still have a threshold nobody has tested.
+
+## Main conclusions
+
+- **Normative standards carry the strongest rules.** Contrast (OVS104), alt text
+  (OVS206) and table headers (OVS207) trace to WCAG 2.2 and Microsoft's
+  Accessibility Checker.
+- **The density rules (OVS203, 209, 210, 211) have no tested thresholds.** The
+  numbers come from Kosslyn et al. (2012), a prevalence study: it counts how
+  often the authors' own checklist is broken across 140 decks, with a deck
+  counted if any one slide breaks a rule. It never tests whether breaking a rule
+  harms an audience.
+- **Several docstring figures misstate that paper.** See
+  [typography.md](evidence/typography.md#0-cross-cutting-warnings-read-first).
+- **10 pt is a screen floor, not a projection size.** See below.
+- **Most style and layout rules are off by default, and that matches the
+  evidence.** Nothing supports their thresholds.
+
+## Rule by rule
+
+"Default" is the shipped state. "Recommend" is what the evidence supports; the
+changes are tracked as separate issues.
+
+| Rule | Default | Grade | Verdict on the default | Recommend |
+|---|---|---|---|---|
+| OVS101 text-too-small (10 pt) | on | strong framework, moderate threshold | supported for personal-screen reading only | keep as a floor; add a viewing-distance profile |
+| OVS102 off-brand-font | opt-in | n/a | policy rule, no research needed | keep opt-in |
+| OVS103 off-palette-color | opt-in | n/a | policy rule | keep opt-in |
+| OVS104 low-contrast (4.5:1, 3:1) | on | strong | supported (WCAG 1.4.3, Section 508) | keep |
+| OVS105 too-many-font-families (2) | off | none | not supported | keep off |
+| OVS106 emphasis-overuse | on | weak to moderate | partly supported; bold/italic and the 10-word cut untested | keep, low severity |
+| OVS107 underline-not-link | on | weak | web convention only | info level |
+| OVS108 too-many-colors (6) | off | none | not supported; rank-eval points the other way | keep off or remove |
+| OVS109 saturated-blue-text | on | weak | prevalence count only | lower severity |
+| OVS110 red-blue-adjacent | on | weak | prevalence count plus chromostereopsis theory | lower severity |
+| OVS111 weak-title-hierarchy (1.0) | off | moderate principle, no threshold | a logical minimum only | keep off |
+| OVS112 off-style-slide | off | none | no source for the tolerances | keep off |
+| OVS203 too-many-words (90) | on | weak | no evidence for 90; about 23 s of reading | label as a heuristic; reading-time measure |
+| OVS209 too-many-bullets (4) | on | weak | memory research, not slide lists | loosen or keep as heuristic |
+| OVS210 long-bullet (2 lines) | on | weak | direction supported, threshold untested | keep as heuristic |
+| OVS211 bullet-depth (2) | on | none | explanation misreads Kosslyn | remove or turn off |
+| OVS301 repeated-layout | off | none | literature favours consistency | remove or keep off |
+| OVS007 crowded-slide | off | none | corpus percentile | keep off |
+| OVS008 cluttered-slide | off | weak | metric defensible, threshold untested | keep off |
+| OVS009 busy-behind-text | off | moderate principle, none for metric | edge density unvalidated | keep off |
+| OVS204 missing-slide-title | on | moderate | Microsoft checker plus WCAG 2.4.6 by analogy | keep |
+| OVS205 duplicate-slide-title | on | weak | nothing says titles must be unique | info level |
+| OVS206 missing-alt-text | on | strong | WCAG 1.1.1, Microsoft checker | keep |
+| OVS207 table-without-header | on | strong | WCAG 1.3.1, Microsoft checker | keep |
+| OVS208 default-section-name | on | weak | vendor advice only | info level |
+| OVS212 reading-order | on | moderate principle | cutoff unvalidated, conservative | keep |
+| OVS005 misaligned (4 pt) | off | none | pragmatic floor | keep off |
+| OVS006 unbalanced-layout (0.05) | off | weak | combined balance uncorrelated with human ratings | keep off; prefer horizontal-only |
+| OVS202 image-distorted (2%) | on | weak | a detection floor, not a harm threshold | tier by severity |
+| OVS201 empty-placeholder | on | none | harm is edit-time clutter only | info level or remove |
+| OVS001 / 002 / 004 / 003 | on | n/a | objective defects | keep; validate by precision |
+
+## Viewing distance and OVS101
+
+Legibility depends on visual angle, so a point size means something only for a
+viewing distance. With `k` the viewing distance in slide heights, and x-height at
+0.46 of the em:
+
+| k | situation | Legge (0.2 deg) | DISCAS (0.286 deg) |
+|---|---|---|---|
+| 2.0 | monitor at arm's length | 8.2 pt | 11.7 pt |
+| 2.5 | laptop, full screen | 10.2 pt | 14.7 pt |
+| 4.0 | small meeting room | 16.4 pt | 23.5 pt |
+| 6.0 | farthest viewer in a room | 24.6 pt | 35.2 pt |
+
+10 pt text passes the Legge criterion out to k = 2.4 and the DISCAS one out to
+k = 1.7. Rello et al. (CHI 2016, n = 104) found reading improved up to 18 pt on
+screen. `scripts/legibility_calc.py` regenerates the table and takes the same
+assumptions: a 7.5 in slide and the Karow x-height fraction.
+
+## Limitations
+
+- The AVIXA DISCAS standard (ANSI/AVIXA V202.01) is paywalled. Its formula is
+  cited from an AVIXA training deck, a secondary source. ISO 9241-303 is cited
+  the same way.
+- Ngo, Teo and Byrne (2003) is paywalled. That balance is one of its 14 measures
+  is confirmed, but overset's exact formula, and the README's "alignment lines"
+  description, could not be checked against the paper.
+- Several sources were read to abstract depth only; each detail page marks which.
+- Several automated-assessment sources are preprints on small test sets.
+- Kosslyn et al. (2012) supports prevalence claims only. Wherever this repo
+  quotes it, the quote is of how often decks break the authors' rule.
