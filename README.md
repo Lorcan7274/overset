@@ -81,36 +81,22 @@ behind its message, so a script or an agent can make the fix:
 }
 ```
 
-- Keys ending in `_pt` are in points, from the slide's top left. The deck has `slide_width_pt` and
-  `slide_height_pt`, `null` if it could not be loaded.
-- `path` finds the shape in its `source` (`slide`, `layout` or `master`): `[1]` is python-pptx's
-  `slide.shapes[1]`, and `[5, 0]` is the first shape in the group at `slide.shapes[5]`. Adding, deleting or
-  reordering shapes changes it, so lint again after that.
-- `id` is python-pptx's `shape_id`, `null` if the file has no valid one. A generated deck may repeat it, and
-  names too; `source` and `path` together never repeat on a slide.
-- `box_pt` is the shape's frame on the slide, before its `rotation` (degrees clockwise).
-- `text_extent_pt` is where the shape's text was drawn, `null` without a render or when none was found.
-- `shapes` is empty when a finding is about the whole slide or deck, or about text matched to no shape, such as
-  a chart's.
+- Keys ending in `_pt` are in points on the slide, so convert them before writing to a shape inside a group.
+- `path` finds the shape in its `source` (`slide`, `layout` or `master`): `[5, 0]` is the first shape in the
+  group at python-pptx's `slide.shapes[5]`. Use it rather than `id` or `name`, which a generated deck may repeat.
+- `text_extent_pt` is where the shape's text was drawn, `null` without a render.
+- `shapes` is empty when a finding matches no particular shape.
 
 | Rule | `measured` |
 |---|---|
-| OVS001, OVS002 | `overflow_pt`: how far the text passes each edge beyond what the rule allows, for the edges it passes. OVS001 also gives it per shape |
-| OVS003 | `first_overlap_pt`: where the first two colliding words overlap; the shapes may collide elsewhere too |
-| OVS101 | `size_pt`, `min_size_pt`, `font_scale`: `size_pt` is after shrink-to-fit, so set the run to at least `min_size_pt / font_scale` |
-| OVS104 | `contrast`, `min_contrast`; each shape has the lowest `contrast` of the text blocks it is in |
-| OVS210 | `paragraph` (0-based, counting empty ones), `lines`, `max_lines` |
+| OVS001, OVS002 | `overflow_pt`: how far the text runs past each edge of the slide (OVS001) or its frame (OVS002) |
+| OVS003 | `first_overlap_pt`: where the first two colliding words overlap |
+| OVS101 | `size_pt` (after shrink-to-fit), `min_size_pt`, `font_scale` |
+| OVS104 | `contrast`, `min_contrast` |
+| OVS210 | `paragraph` (0-based), `lines`, `max_lines` |
 
-To clear OVS002, move each edge of the frame out by its `overflow_pt`, then lint again:
-
-- Text anchored to the middle re-centres as its frame grows, so grow the top and bottom equally, by the larger of
-  the two. The same goes for left and right when centred text doesn't wrap.
-- A placeholder may inherit its position. Set its left, top, width and height together, from `box_pt`:
-  python-pptx sets the others to 0 when you set only one.
-- A shape in a group (a `path` longer than one) is stored in the group's coordinates. Don't write `box_pt` back,
-  and in a scaled group multiply `overflow_pt` by `shape.height / Pt(box_pt["h"])`, or the same with the widths.
-- `overflow_pt` can be too small when text runs past the slide edge or, unwrapped, far past its frame: words that
-  aren't drawn on the slide or matched to the shape aren't counted. It is not reliable for a rotated shape.
+Lint again after each fix: `path` changes when shapes are added or removed, and centred text moves as its frame
+grows. `overflow_pt` is not reliable for rotated shapes.
 
 **Exit codes:** `0` clean, `1` findings, `2` usage or file error.
 
