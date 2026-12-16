@@ -2,11 +2,16 @@
 positions over a chosen image -- so each case pins one measurement without
 LibreOffice; test_integration.py runs the real thing."""
 
+import json
+
+import pytest
 from PIL import ImageDraw
+from pptx.util import Pt
 
 from conftest import word
 from overset.engine import Context
 from overset.render import parse_words
+from overset.report import finding_dict
 from overset.rules import load_rules
 from overset.rules.base import REGISTRY
 from overset.rules.render_rules import contrast_ratio, fits, ink
@@ -59,6 +64,52 @@ def test_a_line_below_its_frame_is_an_overflow(builder, make_deck, fake_render):
     render = fake_render([[word("Up", 1.05, 4.05, 0.3, 0.25), word("year", 1.05, 4.6, 0.5, 0.25, line=1)]])
     (f,) = check("OVS002", deck, render)
     assert f.message == "text spills out of 'TextBox 1'" and f.snippet == "year"
+    assert f.shapes == [deck.slides[0].shapes[0]]
+
+
+@pytest.mark.parametrize("y", [0.3, 4.6])
+def test_growing_a_frame_by_its_overflow_clears_the_finding(builder, make_deck, fake_render, y):
+    box = builder.text("Up 42% year over year", x=1, y=2, w=3, h=1, size=14)
+    render = fake_render([[word("Up", 0.7, y, 0.3, 0.25), word("over", 3.9, y, 0.5, 0.31)]])
+    (f,) = check("OVS002", make_deck(builder), render)
+    past = {"top": 0, "bottom": 0, **f.measured["overflow_pt"]}
+    assert past["top"] or past["bottom"]
+    box.left, box.width = box.left - Pt(past["left"]), box.width + Pt(past["left"]) + Pt(past["right"])
+    box.top, box.height = box.top - Pt(past["top"]), box.height + Pt(past["top"]) + Pt(past["bottom"])
+    assert check("OVS002", make_deck(builder), render) == []
+
+
+def test_shapes_sharing_a_name_and_id_are_told_apart(builder, make_deck, fake_render):
+    boxes = [
+        builder.text(text, x=x, y=y, w=3, h=0.5)
+        for text, x, y in (("Revenue", 1, 1), ("Retention", 1, 1.1), ("Alpha", 1, 4), ("Beta", 6, 4))
+    ]
+    for box in boxes:
+        box._element.nvSpPr.cNvPr.set("name", "Text")
+        box._element.nvSpPr.cNvPr.set("id", "2")
+    words = [
+        word("Revenue", 1, 1, 1.5, 0.5, block=0),
+        word("Retention", 1.1, 1.1, 1.5, 0.5, block=1),
+        word("Alpha", 1, 5, 1, 0.3, block=2),
+        word("Beta", 6, 5, 1, 0.3, block=3),
+    ]
+    deck, render = make_deck(builder), fake_render([words])
+    found = check("OVS002", deck, render) + check("OVS003", deck, render)
+    assert [(f.code, [s.text for s in f.shapes]) for f in found] == [
+        ("OVS002", ["Alpha"]),
+        ("OVS002", ["Beta"]),
+        ("OVS003", ["Revenue", "Retention"]),
+    ]
+
+
+def test_json_for_an_overflow_carries_the_shape_and_how_far(builder, make_deck, fake_render):
+    box = builder.text("Up 42% year over year", x=1, y=4, w=3, h=0.4, size=14)
+    render = fake_render([[word("year", 1.05, 4.6, 0.5, 0.25)]])
+    (f,) = check("OVS002", make_deck(builder), render)
+    out = json.loads(json.dumps(finding_dict(f)))
+    assert out["shapes"][0]["id"] == box.shape_id
+    assert out["shapes"][0]["box_pt"] == {"x": 72, "y": 288, "w": 216, "h": 28.8}
+    assert out["measured"] == {"overflow_pt": {"bottom": pytest.approx(27, abs=0.2)}}
 
 
 def test_a_frame_that_grows_with_its_text_is_not_overflowing(builder, make_deck, fake_render):
@@ -82,6 +133,8 @@ def test_overlapping_ink_from_two_blocks_collides(builder, make_deck, fake_rende
     render = fake_render([[word("Revenue", 1, 1, 1.5, 0.5, block=0), word("Retention", 1.1, 1.1, 1.5, 0.5, block=1)]])
     (f,) = check("OVS003", deck, render)
     assert f.snippet == "Revenue / Retention"
+    assert [s.name for s in f.shapes] == ["TextBox 1", "TextBox 2"]
+    assert f.measured["first_overlap_pt"] == {"x": 79.2, "y": 89.28, "w": 100.8, "h": 16.92}
 
 
 def test_tightly_set_lines_do_not_collide(builder, make_deck, fake_render):
@@ -333,6 +386,26 @@ def test_many_low_contrast_blocks_on_a_slide_are_one_finding(builder, make_deck,
     assert f.snippet.startswith("Cell0 / Cell1 / Cell2")
 
 
+def test_each_low_contrast_shape_carries_its_own_ratio(builder, make_deck, fake_render):
+    builder.text("Faint", x=1, y=1, size=12)
+    builder.text("Fainter", x=1, y=3, size=12)
+
+    def draw(n, image, dpi):
+        _paint((150, 150, 150), (1.2, 1.1, 0.6, 0.3))(n, image, dpi)
+        _paint((200, 200, 200), (1.2, 3.1, 0.6, 0.3))(n, image, dpi)
+        _paint((200, 200, 200), (9.2, 3.1, 0.6, 0.3))(n, image, dpi)
+
+    words = [word("Faint", 1, 1, 2, 0.5), word("Fainter", 1, 3, 2, 0.5, block=1), word("Axis", 9, 3, 2, 0.5, block=2)]
+    deck = make_deck(builder)
+    (f,) = check("OVS104", deck, fake_render([words], dpi=60, draw=draw), Settings(min_contrast_large=4.5))
+    faint, fainter = (m["contrast"] for m in f.shape_measured)
+    assert [s.text for s in f.shapes] == ["Faint", "Fainter"], "no shape owns a chart's text"
+    assert 4.5 > faint > fainter == f.measured["contrast"]
+
+    (chart,) = check("OVS104", deck, fake_render([words[2:]], dpi=60, draw=draw), Settings(min_contrast_large=4.5))
+    assert chart.shapes == [] and chart.measured["contrast"] == fainter
+
+
 def test_the_large_text_threshold_is_configurable(builder, make_deck, fake_render):
     builder.text("Caption", size=20)
     words = [[word("Caption", 1, 1, 2, 0.5)]]
@@ -383,3 +456,10 @@ def test_a_bullet_rendered_on_three_lines_is_too_long(builder, make_deck, fake_r
     assert f.message == "a bullet in 'Content Placeholder 2' runs to 3 lines, over 2"
     assert f.snippet == "Revenue grew in every region this year"
     assert check("OVS210", deck, fake_render([words]), Settings(max_bullet_lines=3)) == []
+
+
+def test_a_long_bullet_names_its_paragraph_counting_empty_ones(builder, make_deck, fake_render):
+    builder.bullets([("", 0), ("Revenue grew everywhere", 0)])
+    words = [word(w, 1, 2 + 0.5 * n, 1, 0.4) for n, w in enumerate(("Revenue", "grew", "everywhere"))]
+    (f,) = check("OVS210", make_deck(builder), fake_render([words]))
+    assert f.measured == {"paragraph": 1, "lines": 3, "max_lines": 2}

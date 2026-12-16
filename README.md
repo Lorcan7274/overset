@@ -61,6 +61,45 @@ overset --list-rules
 overset --explain OVS002
 ```
 
+`--format json` also gives the shapes each finding is about and the numbers behind its message, so a script
+or an agent can make the fix:
+
+```json
+{
+  "code": "OVS002",
+  "message": "text spills out of 'Priorities'",
+  "slide": 3,
+  "shapes": [
+    {
+      "id": 3, "source": "slide", "name": "Priorities", "group": null,
+      "box_pt": {"x": 57.6, "y": 122.4, "w": 374.4, "h": 72.0},
+      "text_extent_pt": {"x": 64.66, "y": 127.36, "w": 343.8, "h": 143.32},
+      "measured": {}
+    }
+  ],
+  "measured": {"overflow_pt": {"bottom": 69.4}}
+}
+```
+
+- Keys ending in `_pt` are in points, from the slide's top left. The deck has `slide_width_pt` and `slide_height_pt`.
+- `id` is python-pptx's `shape_id`, unique only within its `source` (`slide`, `layout` or `master`), and a
+  generated deck may repeat it.
+- `box_pt` is the shape's frame on the slide. For a shape with a `group`, the file stores the position in the
+  group's own coordinates, so don't write `box_pt` straight back.
+- `text_extent_pt` is where the shape's text was drawn, `null` without a render.
+- `shapes` is empty when a finding is about the whole slide or deck, or about text no shape owns, such as a chart's.
+
+| Rule | `measured` |
+|---|---|
+| OVS001, OVS002 | `overflow_pt`: how far the text passes each edge beyond what the rule allows. OVS001 also gives it per shape |
+| OVS003 | `first_overlap_pt`: where the first two colliding words overlap; the shapes may collide elsewhere too |
+| OVS101 | `size_pt`, `min_size_pt` |
+| OVS104 | `contrast`, `min_contrast`; each shape has the lowest `contrast` of the text blocks it is in |
+| OVS210 | `paragraph` (0-based, counting empty ones), `lines`, `max_lines` |
+
+Growing a frame by its `overflow_pt` clears OVS002. Text anchored to the middle re-centres as its frame grows, so
+grow the top and bottom equally, by the larger of the two.
+
 **Exit codes:** `0` clean, `1` findings, `2` usage or file error.
 
 ## Examples
