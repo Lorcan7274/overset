@@ -102,7 +102,7 @@ def text_too_small(ctx):
                     msg += f"{ctx.settings.viewing_distance:g} slide heights away"
                 else:
                     msg = f"text at {size:.1f}pt, under {floor:g}pt"
-                sizes = {"size_pt": round(size, 2), "min_size_pt": round(floor, 2)}
+                sizes = {"size_pt": round(size, 2), "min_size_pt": round(floor, 2), "font_scale": shape.font_scale}
                 out.append(
                     finding(ctx, "OVS101", msg, slide.number, clip(small[0].text), shapes=[shape], measured=sizes)
                 )

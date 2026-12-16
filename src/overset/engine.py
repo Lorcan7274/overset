@@ -34,8 +34,8 @@ class Result:
     rendered: bool
     skipped: list[str] = field(default_factory=list)  # codes that could not run, and why
     notes: list[str] = field(default_factory=list)
-    width: int = 0  # slide size, EMU
-    height: int = 0
+    width: int | None = None  # slide size, EMU; None if the deck could not be loaded
+    height: int | None = None
 
     def sorted(self) -> list[Finding]:
         return sorted(self.findings, key=lambda f: (f.slide or 0, f.code))

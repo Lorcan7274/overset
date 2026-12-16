@@ -450,11 +450,11 @@ def long_bullet(ctx):
 def low_contrast(ctx):
     from PIL import Image
 
-    out, tol = [], ctx.settings.tolerance_emu
+    out = []
     for page in ctx.render.pages:
-        shapes = ctx.deck.slides[page.number - 1].shapes if page.number <= len(ctx.deck.slides) else []
-        large = dict(zip(map(id, page.words), _large_text(page.words, shapes, tol), strict=True))
-        owners = dict(zip(map(id, page.words), _page_owners(ctx, page), strict=True))
+        frames = _page_owners(ctx, page)
+        large = dict(zip(map(id, page.words), _large_text(page.words, frames), strict=True))
+        owners = dict(zip(map(id, page.words), frames, strict=True))
         with Image.open(page.image) as im:
             image = im.convert("RGB")
             hits: dict[float, list[tuple[float, list]]] = defaultdict(list)
@@ -500,11 +500,11 @@ BOX_PER_PT = 1.3
 EMU_PER_PT = 12_700
 
 
-def _large_text(words, shapes, tol) -> list[bool]:
+def _large_text(words, owners) -> list[bool]:
     """Whether each rendered word is WCAG large text, from the run it belongs to:
     the word's frame, then the first run in that frame whose text holds it."""
     out = []
-    for word, owner in zip(words, assign_owners(words, shapes, tol), strict=True):
+    for word, owner in zip(words, owners, strict=True):
         token = _token(word.text)
         run = next((r for r in owner.runs if token and token in _norm(r.text)), None) if owner else None
         size = run.size_pt if run is not None else None

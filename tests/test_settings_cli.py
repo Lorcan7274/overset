@@ -133,7 +133,27 @@ def test_json_findings_carry_the_shape_to_edit(builder, tmp_path, capsys):
     assert (shape["id"], shape["source"], shape["name"]) == (box.shape_id, "slide", box.name)
     assert shape["box_pt"] == {"x": 72, "y": 144, "w": 216, "h": 72}
     assert shape["text_extent_pt"] is None, "nothing was rendered"
-    assert report["findings"][0]["measured"] == {"size_pt": 6, "min_size_pt": 10}
+    assert report["findings"][0]["measured"] == {"size_pt": 6, "min_size_pt": 10, "font_scale": 1}
+
+
+def test_a_path_finds_the_shape_when_ids_and_names_repeat(builder, tmp_path, capsys):
+    outer = builder.group()
+    inner = builder.group(into=outer)
+    boxes = [builder.text(text, size=6, into=into) for text, into in (("a", None), ("b", outer), ("c", inner))]
+    for box in boxes:
+        box._element.nvSpPr.cNvPr.set("name", "Text")
+        box._element.nvSpPr.cNvPr.set("id", "2")
+    cli.main([str(builder.save(tmp_path / "d.pptx")), "--no-render", "--select", "OVS101", "--format", "json"])
+    (report,) = json.loads(capsys.readouterr().out)
+    found = {}
+    for f in report["findings"]:
+        (shape,) = f["shapes"]
+        assert (shape["id"], shape["name"]) == (2, "Text")
+        target = builder.slide
+        for index in shape["path"]:
+            target = target.shapes[index]
+        found[f["snippet"]] = target.text_frame.text
+    assert found == {"a": "a", "b": "b", "c": "c"}
 
 
 def test_json_names_the_group_a_shape_sits_in(builder, tmp_path, capsys):

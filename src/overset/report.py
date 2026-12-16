@@ -52,9 +52,11 @@ def _shape_dict(s: Shape, measured: dict) -> dict:
     return {
         "id": s.id,
         "source": s.source,
+        "path": s.path,
         "name": s.name,
         "group": s.group,
         "box_pt": s.box and s.box.points(),
+        "rotation": s.rotation,
         "text_extent_pt": s.text_extent and s.text_extent.points(),
         "measured": measured,
     }
@@ -83,8 +85,8 @@ def render_json(results: list[Result], stream=None) -> None:
             {
                 "path": str(r.path),
                 "slides": r.slides,
-                "slide_width_pt": round(r.width / EMU_PER_PT, 2),
-                "slide_height_pt": round(r.height / EMU_PER_PT, 2),
+                "slide_width_pt": r.width and round(r.width / EMU_PER_PT, 2),
+                "slide_height_pt": r.height and round(r.height / EMU_PER_PT, 2),
                 "rendered": r.rendered,
                 "skipped": r.skipped,
                 "notes": r.notes,

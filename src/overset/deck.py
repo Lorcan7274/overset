@@ -138,6 +138,9 @@ class Shape:
     paragraphs: list[Paragraph] = field(default_factory=list)  # text frames, non-empty paragraphs only
     id: int | None = None  # the file's shape id (cNvPr/@id), python-pptx's shape_id
     text_extent: Box | None = None  # where its text was drawn, once rendered
+    path: tuple[int, ...] = ()  # its index in the source's shapes, then in each group's
+    rotation: float = 0.0  # degrees clockwise, its groups' included; `box` is the frame before it
+    font_scale: float = 1.0  # the shrink-on-overflow scale, already applied to the runs' sizes
 
     @property
     def from_layout(self) -> bool:
@@ -602,7 +605,7 @@ def _shape(shape, source="slide", t: Transform = IDENTITY, group: str | None = N
         kind = "text"
 
     out = Shape(name=shape.name, kind=kind, box=_box(shape, t), fill=_fill(shape), source=source, group=group)
-    out.id = shape.shape_id
+    out.id, out.rotation = shape.shape_id, shape.rotation
     if getattr(shape, "has_chart", False) and shape.has_chart:
         out.chart = _chart_info(shape.chart._chartSpace)
     if shape.is_placeholder:
@@ -611,6 +614,7 @@ def _shape(shape, source="slide", t: Transform = IDENTITY, group: str | None = N
         out.quiet_placeholder = ph_type in _QUIET_PLACEHOLDERS
     if shape.has_text_frame:
         out.text = shape.text_frame.text
+        out.font_scale = _font_scale(shape.text_frame)
         styles, master = ctx or (None, None)
         chain = styles.chain(shape, master) if styles else None
         out.runs = _runs(shape.text_frame, chain, styles.theme_fonts(master) if styles else None)
@@ -634,13 +638,21 @@ def _shape(shape, source="slide", t: Transform = IDENTITY, group: str | None = N
 
 def _shapes(shapes, source="slide", t: Transform = IDENTITY, group: str | None = None, ctx=None) -> list[Shape]:
     """Shapes as the rules see them, with every group replaced by its children.
+    A layout's or master's placeholders are left out: the slide fills them, or they aren't drawn.
     `ctx` is (Styles, slide master), for resolving inherited sizes."""
     out = []
-    for shape in shapes:
+    for index, shape in enumerate(shapes):
+        if source != "slide" and shape.is_placeholder:
+            continue
         if shape.shape_type == MSO_SHAPE_TYPE.GROUP:
-            out += _shapes(shape.shapes, source, _child_transform(shape, t), group or shape.name, ctx)
+            found = _shapes(shape.shapes, source, _child_transform(shape, t), group or shape.name, ctx)
+            for child in found:
+                child.rotation = (child.rotation + shape.rotation) % 360
         else:
-            out.append(_shape(shape, source, t, group, ctx))
+            found = [_shape(shape, source, t, group, ctx)]
+        for s in found:
+            s.path = (index, *s.path)
+        out += found
     return out
 
 
@@ -668,7 +680,7 @@ def load(path: str | Path) -> Deck:
         # a renderer's words have to be attributable to some frame.
         layout = slide.slide_layout
         for source, inherited in (("layout", layout.shapes), ("master", layout.slide_master.shapes)):
-            shapes += _shapes([s for s in inherited if not s.is_placeholder], source, ctx=ctx)
+            shapes += _shapes(inherited, source, ctx=ctx)
         hidden = slide._element.get("show") in ("0", "false")
         advance = [int(t.get("advTm")) for t in slide._element.iter(qn("p:transition")) if t.get("advTm")]
         loops = any(c.get("repeatCount") == "indefinite" for c in slide._element.iter(qn("p:cTn")))
