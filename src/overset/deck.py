@@ -27,6 +27,7 @@ from pptx import Presentation
 from pptx.enum.dml import MSO_COLOR_TYPE, MSO_FILL
 from pptx.enum.shapes import MSO_SHAPE_TYPE, PP_PLACEHOLDER
 from pptx.enum.text import MSO_AUTO_SIZE
+from pptx.exc import InvalidXmlError
 from pptx.opc.constants import RELATIONSHIP_TYPE as RT
 from pptx.oxml.ns import qn
 
@@ -595,6 +596,14 @@ def _chart_info(space) -> Chart:
     return out
 
 
+def _read(shape, name: str, default):
+    """An attribute python-pptx raises on when the file leaves it out or malforms it."""
+    try:
+        return getattr(shape, name)
+    except (InvalidXmlError, ValueError):
+        return default
+
+
 def _shape(shape, source="slide", t: Transform = IDENTITY, group: str | None = None, ctx=None) -> Shape:
     kind = "other"
     if shape.shape_type == MSO_SHAPE_TYPE.PICTURE:
@@ -605,7 +614,7 @@ def _shape(shape, source="slide", t: Transform = IDENTITY, group: str | None = N
         kind = "text"
 
     out = Shape(name=shape.name, kind=kind, box=_box(shape, t), fill=_fill(shape), source=source, group=group)
-    out.id, out.rotation = shape.shape_id, shape.rotation
+    out.id, out.rotation = _read(shape, "shape_id", None), _read(shape, "rotation", 0.0)
     if getattr(shape, "has_chart", False) and shape.has_chart:
         out.chart = _chart_info(shape.chart._chartSpace)
     if shape.is_placeholder:
@@ -647,7 +656,7 @@ def _shapes(shapes, source="slide", t: Transform = IDENTITY, group: str | None =
         if shape.shape_type == MSO_SHAPE_TYPE.GROUP:
             found = _shapes(shape.shapes, source, _child_transform(shape, t), group or shape.name, ctx)
             for child in found:
-                child.rotation = (child.rotation + shape.rotation) % 360
+                child.rotation = (child.rotation + _read(shape, "rotation", 0.0)) % 360
         else:
             found = [_shape(shape, source, t, group, ctx)]
         for s in found:

@@ -86,8 +86,8 @@ behind its message, so a script or an agent can make the fix:
 - `path` finds the shape in its `source` (`slide`, `layout` or `master`): `[1]` is python-pptx's
   `slide.shapes[1]`, and `[5, 0]` is the first shape in the group at `slide.shapes[5]`. Adding, deleting or
   reordering shapes changes it, so lint again after that.
-- `id` is python-pptx's `shape_id`. A generated deck may repeat it, and names too; `source` and `path`
-  together never repeat on a slide.
+- `id` is python-pptx's `shape_id`, `null` if the file has no valid one. A generated deck may repeat it, and
+  names too; `source` and `path` together never repeat on a slide.
 - `box_pt` is the shape's frame on the slide, before its `rotation` (degrees clockwise).
 - `text_extent_pt` is where the shape's text was drawn, `null` without a render or when none was found.
 - `shapes` is empty when a finding is about the whole slide or deck, or about text matched to no shape, such as

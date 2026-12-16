@@ -1005,3 +1005,16 @@ def test_rotation_includes_the_groups(builder, make_deck):
     group.rotation, box.rotation = 300, 90
     (shape,) = make_deck(builder).slides[0].shapes
     assert shape.rotation == 30
+
+
+@pytest.mark.parametrize("bad", [None, "", "abc", "1.0"])
+def test_a_shape_with_a_bad_id_or_rotation_is_still_checked(builder, make_deck, bad):
+    group = builder.group()
+    box = builder.text("Fine print", size=6, into=group)
+    xfrms = [group._element.grpSpPr.get_or_add_xfrm(), box._element.spPr.get_or_add_xfrm()]
+    for element, name in [(box._element.nvSpPr.cNvPr, "id"), *((x, "rot") for x in xfrms)]:
+        element.attrib.pop(name, None)
+        if bad is not None:
+            element.set(name, bad)
+    (f,) = check("OVS101", make_deck(builder))
+    assert (f.shapes[0].id, f.shapes[0].rotation) == (None, 0)
